@@ -70,7 +70,7 @@ try {
     $lock = null;
 
     check(
-        touch($directory . '/' . $key . '.html', time() - 301),
+        touch($directory . '/' . $key . '.json', time() - 301),
         'Simulate expiration'
     );
 

@@ -8,6 +8,7 @@ return [
     'ttl' => 300,
     'storage' => dirname(__DIR__, 3) . '/storage/zencache',
     'max_entry_size' => 2 * 1024 * 1024,
+    'max_record_size' => 4 * 1024 * 1024,
     'allowed_hosts' => [
         'nutrition-site.ddev.site',
     ],

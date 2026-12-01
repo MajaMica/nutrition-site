@@ -139,6 +139,6 @@ final class Storage
             throw new \InvalidArgumentException('Invalid cache key');
         }
 
-        return $this->directory . '/' . $key . '.html';
+        return $this->directory . '/' . $key . '.json';
     }
 }
