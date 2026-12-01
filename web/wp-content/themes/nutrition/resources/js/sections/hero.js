@@ -206,7 +206,5 @@ if (profile.hero.mobileSequence) {
         }
     })
 
-    ScrollTrigger.refresh()
-
     performance.mark('hero:ready')
 }
