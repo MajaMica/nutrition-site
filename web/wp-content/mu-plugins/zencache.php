@@ -8,27 +8,39 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-require_once dirname(__DIR__) . '/zencache/Invalidation.php';
-
 function invalidateCache(): void
 {
     try {
-        $config = require dirname(__DIR__) . '/zencache/config.php';
+        $engine = dirname(__DIR__) . '/zencache';
+        $configPath = $engine . '/config.php';
+        $invalidationPath = $engine . '/Invalidation.php';
+
+        if (!is_file($configPath) || !is_readable($configPath)) {
+            throw new \RuntimeException('Configuration unavailable');
+        }
+
+        $config = require $configPath;
 
         if (!$config['enabled']) {
             return;
         }
+
+        if (!is_file($invalidationPath) || !is_readable($invalidationPath)) {
+            throw new \RuntimeException('Invalidation dependency unavailable');
+        }
+
+        require_once $invalidationPath;
 
         $invalidation = new Invalidation(
             $config['storage']
         );
 
         if (!$invalidation->invalidate()) {
-            error_log('ZenCache: Invalidation failed');
+            throw new \RuntimeException('Invalidation failed');
         }
     } catch (\Throwable $exception) {
         error_log(
-            'ZenCache: ' . $exception->getMessage()
+            'ZenCache invalidation failed: ' . $exception->getMessage()
         );
     }
 }

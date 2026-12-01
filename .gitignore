@@ -48,3 +48,5 @@ web/wp-content/themes/*
 /web/wp-content/jetpack-waf/
 
 /storage/zencache/
+
+/storage/zencache-control/

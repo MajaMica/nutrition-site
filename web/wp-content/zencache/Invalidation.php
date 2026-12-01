@@ -87,6 +87,44 @@ final class Invalidation
         }
     }
 
+    public function revoke(): bool
+    {
+        clearstatcache(true, $this->directory);
+
+        if (
+            !is_dir($this->directory) ||
+            !is_readable($this->directory) ||
+            !is_writable($this->directory)
+        ) {
+            return false;
+        }
+
+        $path = $this->path();
+
+        clearstatcache(true, $path);
+
+        if (is_link($path) || is_dir($path)) {
+            return false;
+        }
+
+        if (!file_exists($path)) {
+            return true;
+        }
+
+        if (!is_file($path)) {
+            return false;
+        }
+
+        if (!@unlink($path)) {
+            return false;
+        }
+
+        clearstatcache(true, $path);
+
+        return !file_exists($path) &&
+            !is_link($path);
+    }
+
     private function path(): string
     {
         return $this->directory . '/generation';

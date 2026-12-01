@@ -7,6 +7,7 @@ return [
     'enabled' => false,
     'ttl' => 300,
     'storage' => dirname(__DIR__, 3) . '/storage/zencache',
+    'control_storage' => dirname(__DIR__, 3) . '/storage/zencache-control',
     'max_entry_size' => 2 * 1024 * 1024,
     'max_record_size' => 4 * 1024 * 1024,
     'allowed_hosts' => [
