@@ -261,8 +261,6 @@ export function initNavigation() {
 
     ScrollTrigger.refresh()
 
-    measure()
-
     const initialChapter = chapters.find(
         chapter => `#${chapter.id}` === window.location.hash
     )
