@@ -42,9 +42,13 @@ function initMobilePerformance(section, stage, track, panels, progress, counter)
                 scaleX: timeline.progress()
             })
 
-            counter.textContent = String(
+            const value = String(
                 Math.round(state.chapter)
             ).padStart(2, '0')
+
+            if (counter.textContent !== value) {
+                counter.textContent = value
+            }
         }
     })
 
@@ -167,8 +171,12 @@ function initDesktopPerformance(section, stage, track, panels, progress, counter
                     }
                 })
 
-                counter.textContent = String(active)
+                const value = String(active)
                     .padStart(2, '0')
+
+                if (counter.textContent !== value) {
+                    counter.textContent = value
+                }
             }
         }
     })
