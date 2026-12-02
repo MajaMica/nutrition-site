@@ -28,6 +28,7 @@ $dependencies = [
     'Storage.php',
     'Invalidation.php',
     'CircuitBreaker.php',
+    'Diagnostics.php',
     'Cache.php',
 ];
 
@@ -40,6 +41,15 @@ foreach ($dependencies as $dependency) {
         );
     }
 }
+
+require_once __DIR__ . '/Diagnostics.php';
+
+$diagnostics = new Diagnostics(
+    (bool) ($config['diagnostics'] ?? false)
+);
+
+$diagnostics->start('total');
+$diagnostics->start('bootstrap');
 
 foreach ($dependencies as $dependency) {
     require_once __DIR__ . '/' . $dependency;
@@ -70,7 +80,10 @@ $cache = new Cache(
     $request,
     $storage,
     $invalidation,
-    $breaker
+    $breaker,
+    $diagnostics
 );
+
+$diagnostics->stop('bootstrap');
 
 $cache->run();

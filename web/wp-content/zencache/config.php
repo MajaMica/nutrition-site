@@ -5,6 +5,7 @@ declare(strict_types=1);
 return [
     'version' => '0.1.0',
     'enabled' => false,
+    'diagnostics' => false,
     'ttl' => 300,
     'storage' => dirname(__DIR__, 3) . '/storage/zencache',
     'control_storage' => dirname(__DIR__, 3) . '/storage/zencache-control',

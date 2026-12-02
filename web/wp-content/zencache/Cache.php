@@ -11,7 +11,8 @@ final class Cache
         private readonly Request $request,
         private readonly Storage $storage,
         private readonly Invalidation $invalidation,
-        private readonly CircuitBreaker $breaker
+        private readonly CircuitBreaker $breaker,
+        private readonly ?Diagnostics $diagnostics = null
     ) {
     }
 
@@ -19,7 +20,7 @@ final class Cache
     {
         if (
             headers_sent() ||
-            !$this->request->isCacheable() ||
+            !$this->isRequestCacheable() ||
             !$this->storage->isAvailable()
         ) {
             $this->status('BYPASS');
@@ -27,7 +28,13 @@ final class Cache
             return;
         }
 
-        $controlLock = $this->breaker->acquireLock(false, true);
+        $this->diagnostics?->start('lock');
+
+        try {
+            $controlLock = $this->breaker->acquireLock(false, true);
+        } finally {
+            $this->diagnostics?->stop('lock');
+        }
 
         if ($controlLock === null) {
             $this->status('BYPASS');
@@ -62,7 +69,13 @@ final class Cache
             $entry = $this->readEntry($key);
 
             if ($entry === null) {
-                $lock = $this->storage->acquireLock($key);
+                $this->diagnostics?->start('lock');
+
+                try {
+                    $lock = $this->storage->acquireLock($key);
+                } finally {
+                    $this->diagnostics?->stop('lock');
+                }
 
                 if ($lock === null) {
                     $this->status('BYPASS');
@@ -142,6 +155,17 @@ final class Cache
         }
     }
 
+    private function isRequestCacheable(): bool
+    {
+        $this->diagnostics?->start('request');
+
+        try {
+            return $this->request->isCacheable();
+        } finally {
+            $this->diagnostics?->stop('request');
+        }
+    }
+
     private function identity(string $generation): string
     {
         return implode('|', [
@@ -156,36 +180,48 @@ final class Cache
 
     private function readEntry(string $key): ?Entry
     {
-        $content = $this->storage->read($key);
+        $this->diagnostics?->start('storage');
+
+        try {
+            $content = $this->storage->read($key);
+        } finally {
+            $this->diagnostics?->stop('storage');
+        }
 
         if ($content === null) {
             return null;
         }
 
-        $entry = Entry::decode($content);
+        $this->diagnostics?->start('validation');
 
-        if ($entry === null) {
-            return null;
+        try {
+            $entry = Entry::decode($content);
+
+            if ($entry === null) {
+                return null;
+            }
+
+            $response = new Response(
+                $this->config,
+                $entry->statusCode,
+                $entry->headers,
+                $entry->html
+            );
+
+            if (!$response->isCacheable()) {
+                return null;
+            }
+
+            $policy = new HeaderPolicy();
+
+            if ($policy->filter($entry->headers) !== $entry->headers) {
+                return null;
+            }
+
+            return $entry;
+        } finally {
+            $this->diagnostics?->stop('validation');
         }
-
-        $response = new Response(
-            $this->config,
-            $entry->statusCode,
-            $entry->headers,
-            $entry->html
-        );
-
-        if (!$response->isCacheable()) {
-            return null;
-        }
-
-        $policy = new HeaderPolicy();
-
-        if ($policy->filter($entry->headers) !== $entry->headers) {
-            return null;
-        }
-
-        return $entry;
     }
 
     private function writeEntry(
@@ -293,9 +329,30 @@ final class Cache
 
         $this->status('HIT');
 
+        $this->emitDiagnostics();
+
         echo $entry->html;
 
         exit;
+    }
+
+    private function emitDiagnostics(): void
+    {
+        if (
+            $this->diagnostics === null ||
+            !$this->diagnostics->isEnabled() ||
+            headers_sent()
+        ) {
+            return;
+        }
+
+        $this->diagnostics->stop('total');
+
+        $timing = $this->diagnostics->serverTiming();
+
+        if ($timing !== '') {
+            header('Server-Timing: ' . $timing, false);
+        }
     }
 
     private function status(string $status): void

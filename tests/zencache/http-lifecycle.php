@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use ZenCache\Cache;
+use ZenCache\Diagnostics;
 use ZenCache\Request;
 use ZenCache\Storage;
 use ZenCache\Invalidation;
@@ -20,6 +21,7 @@ foreach ([
     'Invalidation',
     'CircuitBreaker',
     'InvalidationCoordinator',
+    'Diagnostics',
     'Cache'
 ] as $class) {
     require $engine . '/' . $class . '.php';
@@ -49,6 +51,7 @@ $root = getenv('ZENCACHE_TEST_ROOT');
 
 $config = require $engine . '/config.php';
 $config['enabled'] = true;
+$config['diagnostics'] = true;
 $config['storage'] = $root . '/' . $mode . '/cache';
 $config['control_storage'] = $root . '/' . $mode . '/control';
 $config['allowed_hosts'] = ['localhost'];
@@ -89,12 +92,17 @@ http_response_code(200);
 
 $request = new Request($config, $server, $_COOKIE);
 
+$diagnostics = new Diagnostics($config['diagnostics']);
+
+$diagnostics->start('total');
+
 $cache = new Cache(
     $config,
     $request,
     $storage,
     $invalidation,
-    $breaker
+    $breaker,
+    $diagnostics
 );
 
 $cache->run();
