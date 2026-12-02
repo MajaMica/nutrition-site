@@ -131,7 +131,11 @@ try {
     );
 
     $assert(
-        is_file($directory . '/' . $expired . '.json.lock'),
+        is_file(sprintf(
+            '%s/slot-%02d.lock',
+            $directory,
+            hexdec(substr($expired, 0, 2)) % 64
+        )),
         'Lock file preserved'
     );
 

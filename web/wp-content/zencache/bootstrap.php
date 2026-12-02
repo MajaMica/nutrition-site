@@ -8,14 +8,26 @@ if (PHP_SAPI === 'cli') {
     return;
 }
 
+$configPath = __DIR__ . '/config.php';
+
+if (!is_file($configPath) || !is_readable($configPath)) {
+    throw new \RuntimeException('Configuration unavailable');
+}
+
+$config = require $configPath;
+
+if (!$config['enabled']) {
+    return;
+}
+
 $dependencies = [
-    'config.php',
     'Request.php',
     'Response.php',
     'HeaderPolicy.php',
     'Entry.php',
     'Storage.php',
     'Invalidation.php',
+    'CircuitBreaker.php',
     'Cache.php',
 ];
 
@@ -29,17 +41,7 @@ foreach ($dependencies as $dependency) {
     }
 }
 
-$config = require __DIR__ . '/config.php';
-
-if (!$config['enabled']) {
-    return;
-}
-
 foreach ($dependencies as $dependency) {
-    if ($dependency === 'config.php') {
-        continue;
-    }
-
     require_once __DIR__ . '/' . $dependency;
 }
 
@@ -59,11 +61,16 @@ $invalidation = new Invalidation(
     $config['storage']
 );
 
+$breaker = new CircuitBreaker(
+    $config['control_storage']
+);
+
 $cache = new Cache(
     $config,
     $request,
     $storage,
-    $invalidation
+    $invalidation,
+    $breaker
 );
 
 $cache->run();

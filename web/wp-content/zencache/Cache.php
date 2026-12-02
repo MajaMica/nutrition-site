@@ -10,7 +10,8 @@ final class Cache
         private readonly array $config,
         private readonly Request $request,
         private readonly Storage $storage,
-        private readonly Invalidation $invalidation
+        private readonly Invalidation $invalidation,
+        private readonly CircuitBreaker $breaker
     ) {
     }
 
@@ -26,33 +27,64 @@ final class Cache
             return;
         }
 
-        $generation = $this->invalidation->generation();
+        $controlLock = $this->breaker->acquireLock(false, true);
 
-        if ($generation === null) {
+        if ($controlLock === null) {
             $this->status('BYPASS');
 
             return;
         }
 
-        $key = $this->storage->key(
-            $this->identity($generation)
-        );
+        $entry = null;
+        $generation = null;
+        $key = null;
+        $lock = null;
 
-        $entry = $this->readEntry($key);
+        try {
+            if (!$this->breaker->isOperational()) {
+                $this->status('BYPASS');
 
-        if ($entry !== null) {
-            $this->serve($entry);
-        }
+                return;
+            }
 
-        $lock = $this->storage->acquireLock($key);
+            $generation = $this->invalidation->generation();
 
-        if ($lock === null) {
+            if ($generation === null) {
+                $this->status('BYPASS');
+
+                return;
+            }
+
+            $key = $this->storage->key(
+                $this->identity($generation)
+            );
+
+            $entry = $this->readEntry($key);
+
+            if ($entry === null) {
+                $lock = $this->storage->acquireLock($key);
+
+                if ($lock === null) {
+                    $this->status('BYPASS');
+
+                    return;
+                }
+
+                $entry = $this->readEntry($key);
+            }
+        } catch (\Throwable $exception) {
+            $this->storage->releaseLock($lock);
+
+            error_log(
+                'ZenCache: ' . $exception->getMessage()
+            );
+
             $this->status('BYPASS');
 
             return;
+        } finally {
+            $this->breaker->releaseLock($controlLock);
         }
-
-        $entry = $this->readEntry($key);
 
         if ($entry !== null) {
             $this->storage->releaseLock($lock);
@@ -66,6 +98,7 @@ final class Cache
         $started = ob_start(
             function (string $html, int $phase) use (
                 $key,
+                $generation,
                 $lock,
                 &$interrupted
             ): string {
@@ -83,7 +116,11 @@ final class Cache
                         !$interrupted &&
                         ($phase & PHP_OUTPUT_HANDLER_START) !== 0
                     ) {
-                        $this->writeEntry($key, $html);
+                        $this->writeEntry(
+                            $key,
+                            $generation,
+                            $html
+                        );
                     }
                 } catch (\Throwable $exception) {
                     error_log(
@@ -151,8 +188,11 @@ final class Cache
         return $entry;
     }
 
-    private function writeEntry(string $key, string $html): bool
-    {
+    private function writeEntry(
+        string $key,
+        string $generation,
+        string $html
+    ): bool {
         if (!$this->isResponseCacheable($html)) {
             return false;
         }
@@ -171,15 +211,41 @@ final class Cache
             $html
         );
 
-        return $this->storage->write(
-            $key,
-            $entry->encode()
-        );
+        $content = $entry->encode();
+
+        $controlLock = $this->breaker->acquireLock(false, true);
+
+        if ($controlLock === null) {
+            return false;
+        }
+
+        try {
+            if (
+                !$this->breaker->isOperational() ||
+                $this->invalidation->generation() !== $generation
+            ) {
+                return false;
+            }
+
+            return $this->storage->write(
+                $key,
+                $content
+            );
+        } finally {
+            $this->breaker->releaseLock($controlLock);
+        }
     }
 
     private function isResponseCacheable(string $html): bool
     {
         if (headers_sent()) {
+            return false;
+        }
+
+        if (
+            !function_exists('doing_action') ||
+            !doing_action('shutdown')
+        ) {
             return false;
         }
 

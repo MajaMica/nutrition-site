@@ -10,13 +10,17 @@ if (!defined('ABSPATH')) {
 
 function invalidateCache(): void
 {
+    $config = null;
+
     try {
         $engine = dirname(__DIR__) . '/zencache';
+
         $configPath = $engine . '/config.php';
-        $invalidationPath = $engine . '/Invalidation.php';
 
         if (!is_file($configPath) || !is_readable($configPath)) {
-            throw new \RuntimeException('Configuration unavailable');
+            throw new \RuntimeException(
+                'Configuration unavailable'
+            );
         }
 
         $config = require $configPath;
@@ -25,23 +29,130 @@ function invalidateCache(): void
             return;
         }
 
-        if (!is_file($invalidationPath) || !is_readable($invalidationPath)) {
-            throw new \RuntimeException('Invalidation dependency unavailable');
+        $dependencies = [
+            'CircuitBreaker.php',
+            'Invalidation.php',
+            'InvalidationCoordinator.php',
+        ];
+
+        foreach ($dependencies as $dependency) {
+            $path = $engine . '/' . $dependency;
+
+            if (!is_file($path) || !is_readable($path)) {
+                throw new \RuntimeException(
+                    'Invalidation dependency unavailable: ' .
+                    $dependency
+                );
+            }
         }
 
-        require_once $invalidationPath;
+        foreach ($dependencies as $dependency) {
+            require_once $engine . '/' . $dependency;
+        }
+
+        $breaker = new CircuitBreaker(
+            $config['control_storage']
+        );
 
         $invalidation = new Invalidation(
             $config['storage']
         );
 
-        if (!$invalidation->invalidate()) {
-            throw new \RuntimeException('Invalidation failed');
-        }
-    } catch (\Throwable $exception) {
-        error_log(
-            'ZenCache invalidation failed: ' . $exception->getMessage()
+        $coordinator = new InvalidationCoordinator(
+            $breaker,
+            $invalidation
         );
+
+        if (!$coordinator->invalidate()) {
+    error_log(
+        'ZenCache: Coordinated invalidation failed'
+          );
+        }
+
+    } catch (\Throwable $exception) {
+        if (is_array($config)) {
+            emergencyInvalidate($config);
+        }
+
+        error_log(
+            'ZenCache invalidation failed: ' .
+            $exception->getMessage()
+        );
+    }
+}
+
+function emergencyInvalidate(array $config): void
+{
+    $control = $config['control_storage'] ?? null;
+    $storage = $config['storage'] ?? null;
+
+    if (
+        !is_string($control) ||
+        !is_string($storage) ||
+        $control === '' ||
+        $storage === ''
+    ) {
+        error_log(
+            'ZenCache: Invalid emergency configuration'
+        );
+
+        return;
+    }
+
+    $lock = null;
+
+    try {
+        if (is_dir($control) && is_writable($control)) {
+            $lock = @fopen($control . '/state.lock', 'c');
+
+            if (is_resource($lock)) {
+                if (
+                    !@chmod($control . '/state.lock', 0600) ||
+                    !@flock($lock, LOCK_EX)
+                ) {
+                    fclose($lock);
+                    $lock = null;
+                }
+            }
+        }
+
+        if (!is_resource($lock)) {
+            error_log(
+                'ZenCache: Emergency lock unavailable'
+            );
+        }
+
+        $paths = [
+            $control . '/state',
+            $storage . '/generation',
+        ];
+
+        foreach ($paths as $path) {
+            clearstatcache(true, $path);
+
+            if (is_link($path) || is_dir($path)) {
+                error_log(
+                    'ZenCache: Invalid emergency revocation target'
+                );
+
+                continue;
+            }
+
+            if (!file_exists($path)) {
+                continue;
+            }
+
+            if (!is_file($path) || !@unlink($path)) {
+                error_log(
+                    'ZenCache: Emergency revocation failed'
+                );
+            }
+        }
+    } finally {
+        if (is_resource($lock)) {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
     }
 }
 

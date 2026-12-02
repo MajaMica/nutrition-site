@@ -55,38 +55,42 @@ final class CircuitBreaker
         return $this->writeState(self::CLOSED);
     }
 
-    public function acquireLock(bool $blocking = false): mixed
-    {
-        if (!$this->isAvailable()) {
-            return null;
-        }
-
-        $path = $this->directory . '/state.lock';
-
-        $handle = @fopen($path, 'c');
-
-        if ($handle === false) {
-            return null;
-        }
-
-        if (!@chmod($path, 0600)) {
-            fclose($handle);
-
-            return null;
-        }
-
-        $operation = $blocking
-            ? LOCK_EX
-            : LOCK_EX | LOCK_NB;
-
-        if (!@flock($handle, $operation)) {
-            fclose($handle);
-
-            return null;
-        }
-
-        return $handle;
+    public function acquireLock(
+    bool $blocking = false,
+    bool $shared = false
+): mixed {
+    if (!$this->isAvailable()) {
+        return null;
     }
+
+    $path = $this->directory . '/state.lock';
+
+    $handle = @fopen($path, 'c');
+
+    if ($handle === false) {
+        return null;
+    }
+
+    if (!@chmod($path, 0600)) {
+        fclose($handle);
+
+        return null;
+    }
+
+    $operation = $shared ? LOCK_SH : LOCK_EX;
+
+    if (!$blocking) {
+        $operation |= LOCK_NB;
+    }
+
+    if (!@flock($handle, $operation)) {
+        fclose($handle);
+
+        return null;
+    }
+
+    return $handle;
+}
 
     public function releaseLock(mixed $handle): void
     {

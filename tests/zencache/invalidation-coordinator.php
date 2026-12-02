@@ -218,9 +218,34 @@ try {
     );
 
     check(
-        $invalidation->generation() === $recoveredGeneration,
-        'Unavailable control storage prevents generation rotation'
+        $invalidation->generation() === null,
+        'Unavailable control storage revokes active generation'
     );
+
+    check(
+        !file_exists($storage . '/generation'),
+        'Emergency revocation removes generation file'
+    );
+
+    check(
+        $coordinator->invalidate(),
+        'Recover after unavailable control storage'
+    );
+
+    check(
+        $breaker->isOperational(),
+        'Recovery restores operational circuit'
+    );
+
+    $newGeneration = $invalidation->generation();
+
+    check(
+        $newGeneration !== null &&
+        $newGeneration !== $recoveredGeneration,
+        'Recovery creates fresh generation after emergency revocation'
+    );
+
+    $recoveredGeneration = $newGeneration;
 
     $statePath = $control . '/state';
 

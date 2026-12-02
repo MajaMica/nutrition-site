@@ -6,6 +6,8 @@ namespace ZenCache;
 
 final class Storage
 {
+    private const LOCK_SLOTS = 64;
+
     public function __construct(
         private readonly string $directory,
         private readonly int $ttl,
@@ -102,10 +104,25 @@ final class Storage
             return null;
         }
 
-        $path = $this->path($key) . '.lock';
+        $this->path($key);
+
+        $slot = hexdec(substr($key, 0, 2)) % self::LOCK_SLOTS;
+
+        $path = sprintf(
+            '%s/slot-%02d.lock',
+            $this->directory,
+            $slot
+        );
+
         $handle = @fopen($path, 'c');
 
         if ($handle === false) {
+            return null;
+        }
+
+        if (!@chmod($path, 0600)) {
+            fclose($handle);
+
             return null;
         }
 

@@ -14,36 +14,42 @@ final class InvalidationCoordinator
 
     public function invalidate(): bool
     {
-        $lock = $this->breaker->acquireLock(true);
-
-        if ($lock === null) {
-            error_log('ZenCache: Cannot acquire invalidation lock');
-
-            return false;
-        }
+        $lock = null;
 
         try {
+            $lock = $this->breaker->acquireLock(true);
+
+            if ($lock === null) {
+                error_log(
+                    'ZenCache: Cannot acquire invalidation lock'
+                );
+
+                $this->failClosed();
+
+                return false;
+            }
+
             if (!$this->breaker->suspend()) {
-                $this->revokeGeneration();
+                $this->failClosed();
 
                 return false;
             }
 
             if (!$this->invalidation->invalidate()) {
-                $this->revokeGeneration();
+                $this->failClosed();
 
                 return false;
             }
 
             if (!$this->breaker->resume()) {
-                $this->revokeGeneration();
+                $this->failClosed();
 
                 return false;
             }
 
             return true;
         } catch (\Throwable $exception) {
-            $this->revokeGeneration();
+            $this->failClosed();
 
             error_log(
                 'ZenCache invalidation failed: ' .
@@ -56,11 +62,29 @@ final class InvalidationCoordinator
         }
     }
 
-    private function revokeGeneration(): void
+    private function failClosed(): void
     {
-        if (!$this->invalidation->revoke()) {
+        try {
+            if (!$this->breaker->suspend()) {
+                error_log(
+                    'ZenCache: Emergency suspension failed'
+                );
+            }
+        } catch (\Throwable $exception) {
             error_log(
-                'ZenCache: Generation revocation failed'
+                'ZenCache: ' . $exception->getMessage()
+            );
+        }
+
+        try {
+            if (!$this->invalidation->revoke()) {
+                error_log(
+                    'ZenCache: Generation revocation failed'
+                );
+            }
+        } catch (\Throwable $exception) {
+            error_log(
+                'ZenCache: ' . $exception->getMessage()
             );
         }
     }
