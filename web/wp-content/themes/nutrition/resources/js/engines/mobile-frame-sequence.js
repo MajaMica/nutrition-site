@@ -170,9 +170,7 @@ export class MobileFrameSequence {
         return Math.max(min, Math.min(max, value))
     }
 
-    getProgress() {
-        const rect = this.hero.getBoundingClientRect()
-
+    getProgress(rect = this.hero.getBoundingClientRect()) {
         const distance =
             this.hero.offsetHeight - this.stage.offsetHeight
 
@@ -521,7 +519,7 @@ export class MobileFrameSequence {
             return
         }
 
-        const progress = this.getProgress()
+        const progress = this.getProgress(rect)
         const target = this.getTargetFrame(progress)
 
         this.playhead.setTarget(target)

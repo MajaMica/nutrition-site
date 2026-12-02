@@ -144,6 +144,21 @@ function initDesktopPerformance(section, stage, track, panels, progress, counter
     const distance = () =>
         Math.max(0, track.scrollWidth - stage.clientWidth)
 
+    let center = 0
+    let panelPositions = []
+
+    function measureGeometry() {
+        const translation = Number(gsap.getProperty(track, 'x')) || 0
+
+        center = stage.clientWidth / 2
+
+        panelPositions = panels.map(panel =>
+            panel.getBoundingClientRect().left - translation
+        )
+    }
+
+    measureGeometry()
+
     const horizontal = gsap.to(track, {
         x: () => -distance(),
         ease: 'none',
@@ -154,21 +169,21 @@ function initDesktopPerformance(section, stage, track, panels, progress, counter
             pin: stage,
             scrub: 1,
             invalidateOnRefresh: true,
+            onRefresh: measureGeometry,
             onUpdate: self => {
-                gsap.set(progress, {
-                    scaleX: self.progress
-                })
-
-                const center = stage.clientWidth / 2
+                const translation =
+                    Number(gsap.getProperty(track, 'x')) || 0
 
                 let active = 0
 
-                panels.forEach((panel, index) => {
-                    const rect = panel.getBoundingClientRect()
-
-                    if (rect.left <= center) {
+                panelPositions.forEach((position, index) => {
+                    if (position + translation <= center) {
                         active = index + 1
                     }
+                })
+
+                gsap.set(progress, {
+                    scaleX: self.progress
                 })
 
                 const value = String(active)
