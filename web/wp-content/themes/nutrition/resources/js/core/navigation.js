@@ -38,6 +38,7 @@ export function initNavigation() {
     })).filter(chapter => chapter.section)
 
     let active = null
+    let isScrolled = header.classList.contains('is-scrolled')
 
     function setMenu(open) {
         header.classList.toggle('is-menu-open', open)
@@ -68,7 +69,7 @@ export function initNavigation() {
     }
 
     function setActive(chapter) {
-        if (!chapter || active === chapter) return
+        if (!chapter || active === chapter) return false
 
         active = chapter
 
@@ -85,6 +86,8 @@ export function initNavigation() {
         })
 
         moveIndicator()
+
+        return true
     }
 
     function measure() {
@@ -103,8 +106,9 @@ export function initNavigation() {
 
         chapters.sort((a, b) => a.start - b.start)
 
-        update()
-        moveIndicator()
+        if (!update()) {
+            moveIndicator()
+        }
     }
 
     function update() {
@@ -112,7 +116,12 @@ export function initNavigation() {
         const max = ScrollTrigger.maxScroll(window)
         const offset = window.innerHeight * .3
 
-        header.classList.toggle('is-scrolled', scroll > 40)
+        const nextScrolled = scroll > 40
+
+        if (isScrolled !== nextScrolled) {
+            isScrolled = nextScrolled
+            header.classList.toggle('is-scrolled', isScrolled)
+        }
 
         if (progress) {
             const value = max > 0
@@ -130,7 +139,7 @@ export function initNavigation() {
             }
         }
 
-        setActive(current)
+        return setActive(current)
     }
 
     function goTo(chapter, immediate = false) {
