@@ -1,10 +1,16 @@
 import 'lenis/dist/lenis.css'
 
-import { initAnimationEngine } from './core/animation-engine'
+import { initAnimationEngine, ScrollTrigger } from './core/animation-engine'
 import { initHome } from './sections/hero'
+import {
+    initFrontendProfiler,
+    profileInit
+} from './diagnostics/frontend-profiler'
 
 async function init() {
-    initAnimationEngine()
+    initFrontendProfiler(ScrollTrigger)
+
+    profileInit('animation-engine', initAnimationEngine)
 
     const storytelling = import('./storytelling')
         .then(module => ({ module }))
@@ -21,7 +27,7 @@ async function init() {
 
         if (result.error) throw result.error
 
-        result.module.initStorytelling()
+        profileInit('storytelling:total', result.module.initStorytelling)
 
         performance.mark('storytelling:ready')
     } catch (error) {
