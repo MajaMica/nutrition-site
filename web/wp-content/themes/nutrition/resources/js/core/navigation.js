@@ -259,13 +259,13 @@ export function initNavigation() {
 
     ScrollTrigger.addEventListener('refresh', measure)
 
-    ScrollTrigger.refresh()
+    return function resolveInitialChapter() {
+        const initialChapter = chapters.find(
+            chapter => `#${chapter.id}` === window.location.hash
+        )
 
-    const initialChapter = chapters.find(
-        chapter => `#${chapter.id}` === window.location.hash
-    )
-
-    if (initialChapter) {
-        goTo(initialChapter, true)
+        if (initialChapter) {
+            goTo(initialChapter, true)
+        }
     }
 }

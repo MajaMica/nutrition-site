@@ -3,6 +3,7 @@ import { initSectionTransitions } from './core/section-transition'
 import { initNavigation } from './core/navigation'
 import { initFooter } from './core/footer'
 import { profileInit } from './diagnostics/frontend-profiler'
+import { refreshAnimationLayout } from './core/animation-engine'
 
 import {
     initPhilosophy,
@@ -31,5 +32,14 @@ export function initStorytelling() {
     profileInit('organic-backgrounds', initOrganicBackgrounds)
     profileInit('footer', initFooter)
     profileInit('section-transitions', initSectionTransitions)
-    profileInit('navigation', initNavigation)
+    const resolveInitialChapter = profileInit(
+        'navigation',
+        initNavigation
+    )
+
+    profileInit('animation-layout:refresh', refreshAnimationLayout)
+
+    if (resolveInitialChapter) {
+        profileInit('navigation:initial-chapter', resolveInitialChapter)
+    }
 }

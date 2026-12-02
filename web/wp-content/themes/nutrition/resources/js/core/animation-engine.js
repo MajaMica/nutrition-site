@@ -38,4 +38,8 @@ export function initAnimationEngine() {
     return { gsap, ScrollTrigger, lenis }
 }
 
+export function refreshAnimationLayout() {
+    ScrollTrigger.refresh()
+}
+
 export { gsap, ScrollTrigger }
