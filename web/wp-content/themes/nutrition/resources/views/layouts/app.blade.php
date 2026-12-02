@@ -14,7 +14,8 @@
             >
             <link
                 rel="preload"
-                as="image"
+                as="fetch"
+                crossorigin="anonymous"
                 media="(max-width: 767px)"
                 href="{{ get_theme_file_uri('public/storytelling/mobile/sequences/scene-001/frame_000000.webp') }}"
                 fetchpriority="high"
