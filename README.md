@@ -24,7 +24,7 @@ The main technical challenge was keeping the animation responsive without loadin
 ![Desktop Performance](https://img.shields.io/badge/Desktop_Performance-100-00C853?style=for-the-badge)
 ![Mobile Performance](https://img.shields.io/badge/Mobile_Performance-97-00C853?style=for-the-badge)
 
-These are the final production results from the November 28, 2026 Lighthouse audits. During development, I focused on getting the first hero frame on screen early, reducing main-thread work and limiting animation activity outside the visible area.
+These are the initial production results from the November 28, 2026 Lighthouse audits. During development, I focused on getting the first hero frame on screen early, reducing main-thread work and limiting animation activity outside the visible area.
 
 <p align="center">
   <img src="docs/images/desktop.png" width="49%" alt="Google PageSpeed Insights desktop performance report">
@@ -50,6 +50,20 @@ These results were achieved without relying on dedicated WordPress performance o
 [Run a live Google PageSpeed analysis](https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fnemanjachef.com%2F)
 
 > Results are based on individual production Lighthouse audits recorded on November 28, 2026. Laboratory scores may vary depending on device capabilities, network conditions and testing environments. They do not represent aggregated real-user performance data.
+
+### Post-Launch Performance Optimization
+
+After launch, repeated Lighthouse audits showed performance scores ranging from roughly 85 to 99. I investigated server response time and main-thread execution separately.
+
+The launch results above represent individual audits. The subsequent measurements use repeated runs to account for variation between tests.
+
+Rather than introducing a third-party page-cache plugin, I developed [ZenCache](https://github.com/MajaMica/ZenCache), a file-based PHP full-page cache originally built for this site that later became a standalone project.
+
+On the frontend, I introduced cooperative initialization scheduling, optimized animation geometry calculations, reduced redundant navigation updates and corrected mobile frame preloading.
+
+Based on five production audits per device profile, before and after frontend optimization, median Total Blocking Time decreased from 42 ms to 0 ms on desktop and from 635 ms to 230 ms on mobile.
+
+The frontend optimizations are independent of ZenCache. Server response time measurements and cache implementation details are documented in the [ZenCache repository](https://github.com/MajaMica/ZenCache).
 
 ## Visual Experience
 
@@ -170,6 +184,52 @@ Photography uses responsive WebP variants, cinematic sequences and video are com
 
 The storytelling homepage does not need WooCommerce's frontend assets. `app/performance.php` removes unnecessary assets conditionally, leaving the storefront with its own presentation and asset loading. No dedicated WordPress performance or page-cache plugin is required for the reported results.
 
+### Main-Thread Optimization & Total Blocking Time
+
+The cinematic experience was further optimized to reduce main-thread
+blocking without removing animations, reducing visual quality or
+changing the storytelling experience.
+
+The optimization introduces:
+
+- Development-only frontend performance instrumentation.
+- Cooperative initialization scheduling with an 8 ms execution budget
+  and browser yielding between storytelling initializers.
+- Centralized ScrollTrigger refresh coordination.
+- Cached animation geometry and fewer redundant layout reads.
+- Navigation state and indicator update optimization.
+- Mobile hero preload alignment with the frame loader request mode.
+
+The scheduler uses the native Scheduler API when available, with
+a timer-based fallback. Existing animation modules retain their
+initialization order.
+
+#### Production Benchmark — December 2, 2026
+
+| Metric | Desktop Before | Desktop After | Mobile Before | Mobile After |
+|---|---:|---:|---:|---:|
+| Performance score | 98 | 99 | 81 | 94 |
+| Median TBT | 42 ms | 0 ms | 635 ms | 230 ms |
+| Mean TBT | 40.2 ms | 1.3 ms | 686 ms | 274.9 ms |
+| Maximum TBT | 45 ms | 6.5 ms | 863 ms | 411 ms |
+
+- Desktop mean TBT reduction: **96.8%**
+- Mobile median TBT reduction: **63.8%**
+- Mobile mean TBT reduction: **59.9%**
+
+Validation consisted of 30 Lighthouse runs across production before
+optimization, optimized local builds and production after deployment,
+with five desktop and five mobile runs per environment.
+
+The table reports production measurements only.
+
+The results demonstrate reduced main-thread blocking while preserving
+the existing cinematic presentation and animation architecture.
+
+These are controlled laboratory measurements, not real-user metrics.
+Mobile performance variability remains, and the initial mobile TBT
+target of 200 ms median has not yet been reached.
+
 ## Technology Stack
 
 | Layer | Technology |
@@ -178,6 +238,7 @@ The storytelling homepage does not need WooCommerce's frontend assets. `app/perf
 | Theme Framework | Roots Sage |
 | Application Foundation | Roots Acorn |
 | Backend | PHP 8.4 (production), PHP 8.3 (local DDEV) |
+| Page Cache | [ZenCache](https://github.com/MajaMica/ZenCache) (custom PHP engine) |
 | Templating | Blade |
 | Styling | Tailwind CSS 4, Modular CSS |
 | Frontend | JavaScript ES Modules |
@@ -332,3 +393,7 @@ An independently developed native PHP caching engine integrated into the product
 - Zero external caching dependencies
 
 [Explore ZenCache technical documentation](docs/zencache/README.md)
+
+ZenCache is also maintained as an independent engine with its own architecture, automated tests and continuous integration.
+
+[ZenCache standalone repository](https://github.com/MajaMica/ZenCache)
