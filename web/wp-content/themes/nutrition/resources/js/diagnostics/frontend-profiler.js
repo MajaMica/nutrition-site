@@ -146,3 +146,19 @@ export function initFrontendProfiler(ScrollTrigger) {
         }
     }
 }
+
+export async function profileAsyncInit(name, callback) {
+    if (!profilingEnabled) return callback()
+
+    const start = performance.now()
+
+    try {
+        return await callback()
+    } finally {
+        initializers.push({
+            name,
+            start: round(start),
+            duration: round(performance.now() - start)
+        })
+    }
+}

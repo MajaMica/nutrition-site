@@ -4,7 +4,8 @@ import { initAnimationEngine, ScrollTrigger } from './core/animation-engine'
 import { initHome } from './sections/hero'
 import {
     initFrontendProfiler,
-    profileInit
+    profileInit,
+    profileAsyncInit
 } from './diagnostics/frontend-profiler'
 
 async function init() {
@@ -27,7 +28,10 @@ async function init() {
 
         if (result.error) throw result.error
 
-        profileInit('storytelling:total', result.module.initStorytelling)
+        await profileAsyncInit(
+            'storytelling:total',
+            result.module.initStorytelling
+        )
 
         performance.mark('storytelling:ready')
     } catch (error) {

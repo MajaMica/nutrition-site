@@ -2,8 +2,12 @@ import { initOrganicBackgrounds } from './core/organic-background'
 import { initSectionTransitions } from './core/section-transition'
 import { initNavigation } from './core/navigation'
 import { initFooter } from './core/footer'
-import { profileInit } from './diagnostics/frontend-profiler'
 import { refreshAnimationLayout } from './core/animation-engine'
+import {
+    runInitializers,
+    yieldToBrowser
+} from './core/initialization-scheduler'
+import { profileInit } from './diagnostics/frontend-profiler'
 
 import {
     initPhilosophy,
@@ -18,24 +22,35 @@ import {
     initContact
 } from './home'
 
-export function initStorytelling() {
-    profileInit('philosophy', initPhilosophy)
-    profileInit('manifesto', initManifesto)
-    profileInit('services', initServices)
-    profileInit('performance', initPerformance)
-    profileInit('chef-note', initChefNote)
-    profileInit('nutrition-app', initNutritionApp)
-    profileInit('nutrition-ai', initNutritionAI)
-    profileInit('journal', initJournal)
-    profileInit('library', initLibrary)
-    profileInit('contact', initContact)
-    profileInit('organic-backgrounds', initOrganicBackgrounds)
-    profileInit('footer', initFooter)
-    profileInit('section-transitions', initSectionTransitions)
+export async function initStorytelling() {
+    const initializers = [
+        ['philosophy', initPhilosophy],
+        ['manifesto', initManifesto],
+        ['services', initServices],
+        ['performance', initPerformance],
+        ['chef-note', initChefNote],
+        ['nutrition-app', initNutritionApp],
+        ['nutrition-ai', initNutritionAI],
+        ['journal', initJournal],
+        ['library', initLibrary],
+        ['contact', initContact],
+        ['organic-backgrounds', initOrganicBackgrounds],
+        ['footer', initFooter],
+        ['section-transitions', initSectionTransitions]
+    ]
+
+    await runInitializers(
+        initializers.map(([name, initialize]) =>
+            () => profileInit(name, initialize)
+        )
+    )
+
     const resolveInitialChapter = profileInit(
         'navigation',
         initNavigation
     )
+
+    await yieldToBrowser()
 
     profileInit('animation-layout:refresh', refreshAnimationLayout)
 
