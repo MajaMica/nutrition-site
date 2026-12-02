@@ -53,9 +53,9 @@ These results were achieved without relying on dedicated WordPress performance o
 
 ### Post-Launch Performance Optimization
 
-After launch, repeated Lighthouse audits showed performance scores ranging from roughly 85 to 99. I investigated server response time and main-thread execution separately.
+After launch, repeated Lighthouse audits revealed substantial variation in performance scores. I investigated server response time and main-thread execution separately.
 
-The launch results above represent individual audits. The subsequent measurements use repeated runs to account for variation between tests.
+The launch results above represent individual audits, while the subsequent benchmarks report repeated measurements and their variation.
 
 Rather than introducing a third-party page-cache plugin, I developed [ZenCache](https://github.com/MajaMica/ZenCache), a file-based PHP full-page cache originally built for this site that later became a standalone project.
 
@@ -63,7 +63,11 @@ On the frontend, I introduced cooperative initialization scheduling, optimized a
 
 Based on five production audits per device profile, before and after frontend optimization, median Total Blocking Time decreased from 42 ms to 0 ms on desktop and from 635 ms to 230 ms on mobile.
 
-The frontend optimizations are independent of ZenCache. Server response time measurements and cache implementation details are documented in the [ZenCache repository](https://github.com/MajaMica/ZenCache).
+In the original production cache benchmark, ZenCache reduced mean TTFB by approximately 68%, based on five uncached requests and four cache-hit requests.
+
+The frontend optimizations are independent of ZenCache. Detailed frontend benchmarks are presented below, while cache architecture, testing and server response time measurements are documented in the [ZenCache repository](https://github.com/MajaMica/ZenCache).
+
+The integrated implementation and the standalone engine represent different development stages, with separate validation results. The standalone version includes 456 passing component assertions.
 
 ## Visual Experience
 
@@ -208,7 +212,7 @@ initialization order.
 
 | Metric | Desktop Before | Desktop After | Mobile Before | Mobile After |
 |---|---:|---:|---:|---:|
-| Performance score | 98 | 99 | 81 | 94 |
+| Median performance score | 98 | 99 | 81 | 94 |
 | Median TBT | 42 ms | 0 ms | 635 ms | 230 ms |
 | Mean TBT | 40.2 ms | 1.3 ms | 686 ms | 274.9 ms |
 | Maximum TBT | 45 ms | 6.5 ms | 863 ms | 411 ms |
@@ -221,7 +225,7 @@ Validation consisted of 30 Lighthouse runs across production before
 optimization, optimized local builds and production after deployment,
 with five desktop and five mobile runs per environment.
 
-The table reports production measurements only.
+The table reports production measurements only. The frontend benchmarks were conducted after ZenCache integration. Cache-hit status was not recorded for each Lighthouse run, so the comparison does not establish complete isolation of server-side variables.
 
 The results demonstrate reduced main-thread blocking while preserving
 the existing cinematic presentation and animation architecture.
@@ -377,23 +381,12 @@ The repository documents the application architecture and is not intended to be 
 
 ## Copyright & Usage
 
+Original application code remains subject to its applicable copyright
+and licensing terms. Third-party components retain their respective
+licenses. The standalone ZenCache project is licensed separately
+under GPL-2.0-or-later.
+
+
 Client branding, photography, culinary content and associated media remain subject to their respective ownership and usage rights.
 
 The presence of source code or visual materials in this repository does not imply unrestricted permission to reuse client assets.
-
-## ZenCache — Custom Full-Page Caching Engine
-
-An independently developed native PHP caching engine integrated into the production application.
-
-- 68.0% lower mean TTFB for measured cache HIT requests
-- 378 passing component assertions
-- Atomic filesystem storage
-- Coordinated invalidation and concurrency protection
-- Persistent circuit breaker
-- Zero external caching dependencies
-
-[Explore ZenCache technical documentation](docs/zencache/README.md)
-
-ZenCache is also maintained as an independent engine with its own architecture, automated tests and continuous integration.
-
-[ZenCache standalone repository](https://github.com/MajaMica/ZenCache)
