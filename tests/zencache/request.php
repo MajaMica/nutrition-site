@@ -212,6 +212,30 @@ foreach ([
 }
 
 check(
+    'Accept empty server authorization header',
+    cacheable(
+        $config,
+        array_replace($server, [
+            'HTTP_AUTHORIZATION' => '',
+        ]),
+        $cookies
+    )
+);
+
+foreach (['0', 'Bearer test', 'Basic test', ' '] as $authorization) {
+    check(
+        "Reject authorization value: '{$authorization}'",
+        !cacheable(
+            $config,
+            array_replace($server, [
+                'HTTP_AUTHORIZATION' => $authorization,
+            ]),
+            $cookies
+        )
+    );
+}
+
+check(
     'Reject missing language cookie',
     !cacheable($config, $server, [])
 );

@@ -36,7 +36,7 @@ final class Request
         }
 
         if (
-            isset($this->server['HTTP_AUTHORIZATION']) ||
+            ($this->server['HTTP_AUTHORIZATION'] ?? '') !== '' ||
             isset($this->server['REDIRECT_HTTP_AUTHORIZATION']) ||
             isset($this->server['PHP_AUTH_USER']) ||
             isset($this->server['PHP_AUTH_PW']) ||
