@@ -319,3 +319,16 @@ The repository documents the application architecture and is not intended to be 
 Client branding, photography, culinary content and associated media remain subject to their respective ownership and usage rights.
 
 The presence of source code or visual materials in this repository does not imply unrestricted permission to reuse client assets.
+
+## ZenCache — Custom Full-Page Caching Engine
+
+An independently developed native PHP caching engine integrated into the production application.
+
+- 68.0% lower mean TTFB for measured cache HIT requests
+- 378 passing component assertions
+- Atomic filesystem storage
+- Coordinated invalidation and concurrency protection
+- Persistent circuit breaker
+- Zero external caching dependencies
+
+[Explore ZenCache technical documentation](docs/zencache/README.md)
