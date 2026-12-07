@@ -17,6 +17,11 @@ function seo_home_data(): array
             'description' => 'Personalizovane usluge privatnog kuvara u Abu Dabiju, uz spoj kulinarskog iskustva, balansirane ishrane i pristupa prilagođenog sportistima i aktivnom načinu života.',
             'locale' => 'sr_RS',
         ],
+                'ru' => [
+            'title' => 'Персональный шеф-повар в Абу-Даби | Nemanja Chef',
+            'description' => 'Услуги персонального шеф-повара в Абу-Даби. Сочетание кулинарного мастерства, сбалансированного питания и индивидуального подхода для спортсменов и людей с активным образом жизни.',
+            'locale' => 'ru_RU',
+        ],
     ];
 
     $data = $translations[$language] ?? $translations['en'];
